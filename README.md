@@ -12,6 +12,7 @@ Live at **https://benjaire.com**.
 | `/digital` | Digital Solutions |
 | `/digital/flow` | Benjaire Flow, the first Digital Solutions product (self install n8n inquiry automation kit), and Flow Installed, the kit set up for the client after a fit call |
 | `/digital/flow-thanks` | Post purchase page the Stripe Payment Link redirects to, `noindex` |
+| `/thanks/<product>`, `/dl/<token>`, `/etsy/<product>/<code>` | Loop downloads (Stripe test mode only so far), served by the Worker, `noindex`. See [`docs/runbooks/loop-delivery.md`](docs/runbooks/loop-delivery.md) |
 | `/about` | About |
 | `/brands` | Consumer Brands |
 | `/contact` | Contact form (Digital Solutions, general, partnership, supplier inquiries) |
