@@ -308,13 +308,37 @@ const PAGE_HEADERS = {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /**
- * Plain functional page. The final look waits for Khaneil's pick of the
- * mockups (design rule); only this function changes when it lands.
+ * "Night drive" look (Khaneil's pick, 2026-12-11): a dark page with a neon
+ * street poster on top, matching the loops. Self-contained (inline CSS, no
+ * images or fonts) so the strict CSP above holds. The poster is drawn in CSS
+ * until a still from the real render exists.
  */
-export function page(title: string, bodyHtml: string, status = 200): Response {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · Benjaire</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1.25rem;color:#1d1d1b;background:#faf8f3}h1{font-size:1.6rem}ul{padding:0;list-style:none}li{margin:.6rem 0}a{color:#0b5d4b}.note{color:#5b5b55;font-size:.9rem}</style></head>
-<body><main><h1>${esc(title)}</h1>${bodyHtml}</main></body></html>`;
+const NIGHT_DRIVE_CSS = `
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 70% at 75% 0%,#3b1640 0%,#121315 58%) #121315;color:#f3f3f1;font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:40rem;margin:0 auto;padding:clamp(20px,5vw,48px) 20px 48px}
+.poster{position:relative;height:clamp(120px,28vw,190px);border-radius:14px;overflow:hidden;margin-bottom:22px;background:linear-gradient(90deg,#2a1240,#c2206b 55%,#1d6fd1)}
+.poster::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.09) 0 1px,transparent 1px 9px)}
+.poster::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(18,19,21,0) 35%,#121315)}
+.mark{position:absolute;left:16px;bottom:12px;z-index:1;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:800;color:#121315;background:linear-gradient(135deg,#f3f3f1,#8e939a)}
+.eyebrow{margin:0 0 4px;color:#ff8cc3;font-size:13px;font-weight:600;letter-spacing:.02em}
+h1{margin:0 0 6px;font-size:clamp(24px,5vw,32px);line-height:1.1;text-wrap:balance}
+p{margin:0 0 14px;color:#c9ccd2}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.14)}
+li span{min-width:0;overflow-wrap:anywhere}
+a{color:#ffb3d6}
+a.btn{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid #e85aa0;border-radius:10px;color:#ffe3f0;text-decoration:none;font-weight:600}
+a.btn:hover{background:rgba(232,90,160,.16)}
+a:focus-visible{outline:2px solid #ffb3d6;outline-offset:3px}
+.note{margin-top:16px;color:#a7abb2;font-size:14px}
+`;
+
+export function page(title: string, bodyHtml: string, status = 200, eyebrow = 'Benjaire loops'): Response {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#121315"><title>${esc(title)} · Benjaire</title>
+<style>${NIGHT_DRIVE_CSS}</style></head>
+<body><main><div class="poster" aria-hidden="true"><span class="mark">B</span></div><p class="eyebrow">${esc(eyebrow)}</p><h1>${esc(title)}</h1>${bodyHtml}</main></body></html>`;
   return new Response(html, { status, headers: PAGE_HEADERS });
 }
 
@@ -363,17 +387,19 @@ async function underLimits(env: DeliveryEnv, req: Request, scope: string): Promi
   return true;
 }
 
-async function linksPage(env: DeliveryEnv & { DELIVERY_SECRET: string }, product: string, grant: string, nowSeconds: number, intro: string): Promise<Response> {
+async function linksPage(env: DeliveryEnv & { DELIVERY_SECRET: string }, product: string, grant: string, nowSeconds: number, intro: string, perBuyerCap = true): Promise<Response> {
   const p = PRODUCTS[product];
   const expires = nowSeconds + TOKEN_TTL_SECONDS;
   const items: string[] = [];
   for (const f of p.files) {
     const token = await signToken(env.DELIVERY_SECRET, grant, f.key, expires);
-    items.push(`<li><a href="/dl/${token}" rel="noreferrer" download>${esc(f.label)}</a></li>`);
+    items.push(`<li><span>${esc(f.label)}</span><a class="btn" href="/dl/${token}" rel="noreferrer" download aria-label="Download ${esc(f.label)}">Download</a></li>`);
   }
   return page(
-    `Your ${p.name} downloads`,
-    `<p>${esc(intro)}</p><ul>${items.join('')}</ul><p class="note">Links last 24 hours. Come back to this page for fresh links.</p>${HELP}`,
+    'Your loops are ready',
+    `<p>${esc(intro)}</p><ul>${items.join('')}</ul><p class="note">Links last 24 hours. Come back to this page for fresh links.${perBuyerCap ? ` Each file can be downloaded ${DOWNLOAD_CAP} times.` : ''}</p>${HELP}`,
+    200,
+    p.name,
   );
 }
 
@@ -435,7 +461,7 @@ export async function handleEtsy(req: Request, env: DeliveryEnv, deps: Deps = de
   const nowSeconds = Math.floor(deps.now() / 1000);
   const grant = await grantHash(env.DELIVERY_SECRET, 'etsy', `${slug}:${code}`);
   await recordGrant(env.DELIVERY_DB, grant, slug, 'etsy', nowSeconds);
-  return linksPage(env, slug, grant, nowSeconds, 'Thank you for your Etsy order. Your files are ready.');
+  return linksPage(env, slug, grant, nowSeconds, 'Thank you for your Etsy order. Your files are ready.', false);
 }
 
 /** GET /dl/<token> */
