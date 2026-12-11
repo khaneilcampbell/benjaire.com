@@ -9,6 +9,7 @@ Every switch is off by default, so nothing changes until one is set.
 |---|---|---|
 | `CONTACT_PAUSED=1` | The inquiry email, the Benjaire Flow forward and the Atlas inbox copy | "The contact form is paused for a moment" (HTTP 503) |
 | `CHECKOUT_PAUSED=1` | Every Stripe API call from the Worker (Checkout Sessions) | The tier's Stripe Payment Link, so buying still works |
+| `DELIVERY_PAUSED=1` | Loop downloads: `/thanks/*`, `/dl/*`, `/etsy/*` ([loop-delivery.md](loop-delivery.md)) | "Downloads are paused for a moment" (HTTP 503) |
 
 Accepted "on" values: `1`, `true`, `yes`, `on`. Anything else, or no value, means running.
 

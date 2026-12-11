@@ -2,6 +2,7 @@
 // layer; only /api/* reaches this script (see wrangler.jsonc).
 import { EmailMessage } from 'cloudflare:email';
 import { atlasInboxUrl, atlasInquiry, atlasRun, buildMime, checkoutParams, composeEmail, flowPayload, hostAllowed, isPaused, originAllowed, paymentLinkFor, postWithRetry, recipientFor, reportToAtlas, SITE_CAP_KEYS, underSiteCap, validate, type CheckoutTier, type Inquiry } from './lib';
+import { deliveryRoute, handleDownload, handleEtsy, handleThanks } from './delivery';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -213,6 +214,11 @@ export default {
     const { pathname } = new URL(req.url);
     if (pathname === '/api/contact') return handleContact(req, env, ctx);
     if (pathname === '/api/checkout') return handleCheckout(req, env, ctx);
+    // Loop downloads (PASSION-001, Stripe test mode only): worker/delivery.ts.
+    const delivery = deliveryRoute(pathname);
+    if (delivery === 'thanks') return handleThanks(req, env);
+    if (delivery === 'dl') return handleDownload(req, env);
+    if (delivery === 'etsy') return handleEtsy(req, env);
     // Google Search Console HTML-file verification must answer 200 at this
     // exact .html path (the assets layer would redirect it to a clean URL).
     if (pathname === GOOGLE_VERIFICATION_PATH) {
